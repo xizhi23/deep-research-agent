@@ -1,0 +1,464 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>全链路 Tracing 与成本监控看板 · Deep Research Agent</title>
+  <style>
+    :root {
+      --bg: #f6f7f9;
+      --card: #ffffff;
+      --text: #1f2329;
+      --sub: #5c6470;
+      --border: #e5e7eb;
+      --node: #2563eb;
+      --llm: #7c3aed;
+      --tool: #059669;
+      --err: #dc2626;
+      --warn: #d97706;
+      --code-bg: #f1f3f6;
+      --radius: 14px;
+      --shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: "Google Sans", -apple-system, BlinkMacSystemFont, "Microsoft YaHei", "PingFang SC", sans-serif;
+      font-size: 14.5px;
+      line-height: 1.6;
+    }
+
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: rgba(255, 255, 255, 0.94);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 24px;
+    }
+
+    .topbar-inner {
+      max-width: 1360px;
+      margin: 0 auto;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .brand { font-size: 17px; font-weight: 600; }
+
+    .btn {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--text);
+      font-family: inherit;
+      font-size: 13px;
+      padding: 6px 12px;
+      border-radius: 9px;
+      cursor: pointer;
+      text-decoration: none;
+    }
+    .btn:hover { background: #f3f4f6; }
+
+    .wrap {
+      max-width: 1360px;
+      margin: 18px auto 40px;
+      padding: 0 24px;
+    }
+
+    /* 顶部 KPI 指标卡 */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    @media (max-width: 1020px) {
+      .kpi-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+
+    .kpi-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 16px;
+      box-shadow: var(--shadow);
+    }
+
+    .kpi-label { font-size: 12.5px; color: var(--sub); }
+    .kpi-val { font-size: 21px; font-weight: 600; margin: 4px 0 2px; }
+    .kpi-sub { font-size: 12px; color: var(--sub); }
+
+    /* 主体两栏 */
+    .main-grid {
+      display: grid;
+      grid-template-columns: minmax(320px, 0.9fr) minmax(0, 1.8fr);
+      gap: 16px;
+      align-items: start;
+    }
+
+    @media (max-width: 980px) {
+      .main-grid { grid-template-columns: 1fr; }
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px 18px;
+      box-shadow: var(--shadow);
+      margin-bottom: 16px;
+    }
+
+    .card-title {
+      margin: 0 0 12px;
+      font-size: 15.5px;
+      font-weight: 600;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .trace-row {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      margin-bottom: 8px;
+      cursor: pointer;
+      transition: all 0.14s ease;
+    }
+    .trace-row:hover { border-color: #93c5fd; background: #fafcff; }
+    .trace-row.active { border-color: var(--node); background: #eff6ff; }
+
+    .row-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 4px;
+      font-size: 12.5px;
+    }
+
+    .query-clip {
+      font-size: 13.5px;
+      font-weight: 500;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      margin-bottom: 4px;
+    }
+
+    .pill {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 1px 8px;
+      border-radius: 999px;
+    }
+    .pill-ok { background: #dcfce7; color: #166534; }
+    .pill-wait { background: #fef3c7; color: #92400e; }
+    .pill-err { background: #fee2e2; color: #991b1b; }
+    .pill-node { background: #dbeafe; color: #1d4ed8; }
+    .pill-llm { background: #ede9fe; color: #6d28d9; }
+    .pill-tool { background: #d1fae5; color: #047857; }
+
+    /* Waterfall 瀑布流 */
+    .wf-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+
+    .wf-table th {
+      text-align: left;
+      font-size: 12px;
+      color: var(--sub);
+      border-bottom: 1px solid var(--border);
+      padding: 6px 8px;
+    }
+
+    .wf-table td {
+      padding: 7px 8px;
+      border-bottom: 1px solid #f1f3f5;
+      vertical-align: middle;
+    }
+
+    .wf-row { cursor: pointer; }
+    .wf-row:hover { background: #f8fafc; }
+
+    .bar-track {
+      position: relative;
+      height: 14px;
+      background: #f1f5f9;
+      border-radius: 999px;
+      overflow: hidden;
+      min-width: 150px;
+    }
+
+    .bar-fill {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      border-radius: 999px;
+      min-width: 4px;
+    }
+    .bar-node { background: var(--node); }
+    .bar-llm { background: var(--llm); }
+    .bar-tool { background: var(--tool); }
+    .bar-error { background: var(--err); }
+
+    .detail-box {
+      margin-top: 12px;
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+      font-size: 13px;
+    }
+
+    pre {
+      margin: 6px 0 0;
+      padding: 8px 10px;
+      background: var(--code-bg);
+      border-radius: 8px;
+      overflow-x: auto;
+      font-size: 12px;
+      font-family: ui-monospace, Consolas, monospace;
+    }
+
+    .muted { color: var(--sub); font-size: 12.5px; }
+    .legend { display: flex; gap: 10px; align-items: center; font-size: 12px; color: var(--sub); }
+    .legend-dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; margin-right: 4px; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">全链路可观测监控看板 · Tracing &amp; Cost Observability</div>
+      <div style="display:flex; gap:8px;">
+        <button class="btn" id="refreshBtn" type="button">刷新数据</button>
+        <a class="btn" href="/">返回研究工作台</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section class="kpi-grid" id="kpiGrid">
+      <div class="kpi-card"><div class="kpi-label">总 Trace 任务数</div><div class="kpi-val" id="kTotal">-</div><div class="kpi-sub" id="kSuccess">-</div></div>
+      <div class="kpi-card"><div class="kpi-label">P50 / P95 执行延迟</div><div class="kpi-val" id="kLatency">-</div><div class="kpi-sub" id="kAvgLatency">-</div></div>
+      <div class="kpi-card"><div class="kpi-label">累计 Token &amp; 缓存命中率</div><div class="kpi-val" id="kTokens">-</div><div class="kpi-sub" id="kCache">-</div></div>
+      <div class="kpi-card"><div class="kpi-label">累计估算美元成本</div><div class="kpi-val" id="kCost">-</div><div class="kpi-sub" id="kAvgCost">-</div></div>
+      <div class="kpi-card"><div class="kpi-label">失败归因分布 (Failure Taxonomy)</div><div id="kErrors" style="margin-top:6px;">-</div></div>
+    </section>
+
+    <section class="main-grid">
+      <div class="card">
+        <div class="card-title">
+          <span>最近 Trace 流水列表</span>
+          <span class="muted" id="traceCount">-</span>
+        </div>
+        <div id="traceList"><div class="muted">加载中...</div></div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">
+          <span id="detailTitle">全链路 Span 调用瀑布流</span>
+          <div class="legend">
+            <span><i class="legend-dot" style="background:var(--node)"></i>Node</span>
+            <span><i class="legend-dot" style="background:var(--llm)"></i>LLM</span>
+            <span><i class="legend-dot" style="background:var(--tool)"></i>Tool</span>
+            <span><i class="legend-dot" style="background:var(--err)"></i>Error</span>
+          </div>
+        </div>
+        <div id="detailMeta" class="muted" style="margin-bottom:10px;">请点击左侧任意一条 Trace 查看详细瀑布流、Token 与美元费用拆解。</div>
+        <div id="waterfallWrap"></div>
+        <div id="spanInspector" class="detail-box" style="display:none;"></div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    function esc(s) {
+      return String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    }
+
+    function fmtMs(ms) {
+      const v = Number(ms || 0);
+      return v >= 1000 ? (v / 1000).toFixed(2) + "s" : Math.round(v) + "ms";
+    }
+
+    function statusPill(st) {
+      if (st === "published" || st === "completed") return `<span class="pill pill-ok">${esc(st)}</span>`;
+      if (st === "waiting_approval" || st === "running") return `<span class="pill pill-wait">${esc(st)}</span>`;
+      return `<span class="pill pill-err">${esc(st)}</span>`;
+    }
+
+    let selectedTraceId = null;
+
+    async function loadOverview() {
+      const resp = await fetch("/api/traces/summary");
+      const m = await resp.json();
+      document.getElementById("kTotal").textContent = m.total_traces;
+      document.getElementById("kSuccess").textContent = `正常完成/审批挂起率 ${m.success_rate_pct}%`;
+      document.getElementById("kLatency").textContent = `${fmtMs(m.p50_ms)} / ${fmtMs(m.p95_ms)}`;
+      document.getElementById("kAvgLatency").textContent = `平均活跃耗时 ${fmtMs(m.avg_ms)}`;
+      document.getElementById("kTokens").textContent = (m.total_input_tokens + m.total_output_tokens).toLocaleString();
+      document.getElementById("kCache").textContent = `输入 ${m.total_input_tokens.toLocaleString()} · 缓存命中 ${m.cache_hit_rate_pct}%`;
+      document.getElementById("kCost").textContent = `$${Number(m.total_cost_usd || 0).toFixed(5)}`;
+      document.getElementById("kAvgCost").textContent = `单任务均价 $${Number(m.avg_cost_usd || 0).toFixed(5)}`;
+
+      const errWrap = document.getElementById("kErrors");
+      if (!m.error_taxonomy || !m.error_taxonomy.length) {
+        errWrap.innerHTML = `<span class="pill pill-ok">暂无异常归因</span>`;
+      } else {
+        errWrap.innerHTML = m.error_taxonomy.map((e) =>
+          `<div style="margin:3px 0;"><span class="pill pill-err">${esc(e.error_category)}</span> × ${e.cnt}</div>`
+        ).join("");
+      }
+    }
+
+    async function loadTraces() {
+      const resp = await fetch("/api/traces?limit=40");
+      const data = await resp.json();
+      const items = data.items || [];
+      document.getElementById("traceCount").textContent = `共 ${items.length} 条`;
+
+      const listEl = document.getElementById("traceList");
+      if (!items.length) {
+        listEl.innerHTML = `<div class="muted">暂无 Trace 记录。请先运行 <code>python -m deep_research_v1.trace_demo</code> 或在工作台发起一次研究。</div>`;
+        return;
+      }
+
+      listEl.innerHTML = items.map((t) => `
+        <div class="trace-row ${t.trace_id === selectedTraceId ? "active" : ""}" onclick="selectTrace('${esc(t.trace_id)}')">
+          <div class="row-top">
+            <span><code>${esc(t.trace_id)}</code> · ${esc(t.user_id || "-")}</span>
+            ${statusPill(t.status)}
+          </div>
+          <div class="query-clip">${esc(t.user_query || t.name)}</div>
+          <div class="muted">
+            ${fmtMs(t.duration_ms)} · $${Number(t.total_cost_usd || 0).toFixed(5)} · ${t.span_count} spans
+            ${t.error_span_count > 0 ? ` · <span style="color:var(--err)">${t.error_span_count} 异常</span>` : ""}
+          </div>
+        </div>
+      `).join("");
+
+      if (!selectedTraceId && items.length) {
+        selectTrace(items[0].trace_id);
+      }
+    }
+
+    window.selectTrace = async function (traceId) {
+      selectedTraceId = traceId;
+      document.querySelectorAll(".trace-row").forEach((el) => {
+        el.classList.toggle("active", el.innerHTML.includes(traceId));
+      });
+      const resp = await fetch(`/api/traces/${encodeURIComponent(traceId)}`);
+      const detail = await resp.json();
+      renderWaterfall(detail);
+    };
+
+    function computeDepths(spans) {
+      const map = new Map();
+      spans.forEach((s) => map.set(s.span_id, s));
+      const depths = new Map();
+      spans.forEach((s) => {
+        let d = 0;
+        let cur = s.parent_span_id;
+        while (cur && map.has(cur) && d < 6) {
+          d++;
+          cur = map.get(cur).parent_span_id;
+        }
+        depths.set(s.span_id, d);
+      });
+      return depths;
+    }
+
+    function renderWaterfall(detail) {
+      document.getElementById("detailTitle").textContent = `Trace ${detail.trace_id} · 全链路调用瀑布流`;
+      document.getElementById("detailMeta").innerHTML =
+        `用户: <strong>${esc(detail.user_id)}</strong> | 状态: ${statusPill(detail.status)} | ` +
+        `活跃耗时: <strong>${fmtMs(detail.duration_ms)}</strong> | ` +
+        `Tokens: In ${detail.total_input_tokens} (Cached ${detail.total_cached_tokens}) / Out ${detail.total_output_tokens} | ` +
+        `总成本: <strong>$${Number(detail.total_cost_usd || 0).toFixed(6)}</strong>`;
+
+      const spans = detail.spans || [];
+      if (!spans.length) {
+        document.getElementById("waterfallWrap").innerHTML = `<div class="muted">该 Trace 暂无 Span 明细</div>`;
+        return;
+      }
+
+      const depths = computeDepths(spans);
+      const maxEnd = Math.max(...spans.map((s) => Number(s.start_offset_ms || 0) + Number(s.duration_ms || 0)), 1);
+
+      window._currentSpans = spans;
+      const rowsHtml = spans.map((s, idx) => {
+        const d = depths.get(s.span_id) || 0;
+        const leftPct = Math.min(98, (Number(s.start_offset_ms || 0) / maxEnd) * 100);
+        const widthPct = Math.max(1.2, Math.min(100 - leftPct, (Number(s.duration_ms || 0) / maxEnd) * 100));
+        const barCls = s.status === "error" ? "bar-error" : `bar-${s.span_type}`;
+        const pillCls = s.status === "error" ? "pill-err" : `pill-${s.span_type}`;
+        const tokInfo = s.span_type === "llm"
+          ? `${s.input_tokens}/${s.output_tokens} ($${Number(s.cost_usd || 0).toFixed(5)})`
+          : (s.error_category ? `<span style="color:var(--err)">${esc(s.error_category)}</span>` : "-");
+
+        return `
+          <tr class="wf-row" onclick="inspectSpan(${idx})">
+            <td style="padding-left:${8 + d * 18}px; white-space:nowrap;">
+              <span class="pill ${pillCls}">${esc(s.span_type)}</span>
+              <strong>${esc(s.name)}</strong>
+              ${s.model ? `<span class="muted"> (${esc(s.model)})</span>` : ""}
+            </td>
+            <td style="white-space:nowrap;">${fmtMs(s.duration_ms)}</td>
+            <td style="white-space:nowrap;">${tokInfo}</td>
+            <td style="width:36%;">
+              <div class="bar-track">
+                <div class="bar-fill ${barCls}" style="left:${leftPct.toFixed(1)}%; width:${widthPct.toFixed(1)}%;"></div>
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join("");
+
+      document.getElementById("waterfallWrap").innerHTML = `
+        <table class="wf-table">
+          <thead>
+            <tr><th>Span 节点 / 模型</th><th>耗时</th><th>Token &amp; 成本 / 归因</th><th>时间轴瀑布流</th></tr>
+          </thead>
+          <tbody>${rowsHtml}</tbody>
+        </table>
+      `;
+      document.getElementById("spanInspector").style.display = "none";
+    }
+
+    window.inspectSpan = function (idx) {
+      const s = (window._currentSpans || [])[idx];
+      if (!s) return;
+      const el = document.getElementById("spanInspector");
+      el.style.display = "block";
+      el.innerHTML = `
+        <div><strong>Span 详情：</strong> <code>${esc(s.name)}</code> (${esc(s.span_id)}) | 状态: ${statusPill(s.status)} | 耗时: ${fmtMs(s.duration_ms)}</div>
+        ${s.model ? `<div class="muted" style="margin-top:4px;">模型: ${esc(s.model)} | Input: ${s.input_tokens} (Cached: ${s.cached_tokens}) | Output: ${s.output_tokens} | 成本: $${Number(s.cost_usd || 0).toFixed(6)}</div>` : ""}
+        ${s.error_category ? `<div style="color:var(--err); margin-top:4px;"><strong>错误归因 (${esc(s.error_category)})：</strong>${esc(s.error_message)}</div>` : ""}
+        <pre>${esc(JSON.stringify(s.attributes || {}, null, 2))}</pre>
+      `;
+    };
+
+    async function refreshAll() {
+      await Promise.all([loadOverview(), loadTraces()]);
+    }
+
+    document.getElementById("refreshBtn").addEventListener("click", refreshAll);
+    refreshAll();
+  </script>
+</body>
+</html>

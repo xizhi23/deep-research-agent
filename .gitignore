@@ -1,0 +1,31 @@
+# Secrets
+.env
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+
+# PyCharm
+.idea/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# RAG local vector cache, long-term memory & local SQLite traces
+data/.rag_embeddings_cache.json
+data/.long_term_memory.json
+data/traces.db
+data/traces.db-journal
+data/traces.db-wal
+
+# Generated runtime reports (keep eval_v1/v2 benchmark reports in outputs/)
+outputs/approved_report_*.md
+outputs/q3_research_report.json
+
+# Personal study notes, resume files & local assistant rules
+notes/
+GEMINI.md

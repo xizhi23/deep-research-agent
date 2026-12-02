@@ -1,0 +1,1085 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Enterprise Deep Research Agent V1</title>
+  <style>
+    :root {
+      --bg: #f6f7f9;
+      --card: #ffffff;
+      --text: #1f2329;
+      --sub: #5c6470;
+      --border: #e5e7eb;
+      --accent: #1a73e8;
+      --accent-soft: #eef4fd;
+      --ok: #18794e;
+      --ok-soft: #edf7f0;
+      --warn: #b45309;
+      --warn-soft: #fef6e7;
+      --danger: #b91c1c;
+      --danger-soft: #fef2f2;
+      --code-bg: #f1f3f6;
+      --radius: 14px;
+      --shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: "Google Sans", -apple-system, BlinkMacSystemFont, "Microsoft YaHei", "PingFang SC", sans-serif;
+      font-size: 15px;
+      line-height: 1.65;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* 顶部栏 */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: rgba(255, 255, 255, 0.92);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 24px;
+    }
+
+    .topbar-inner {
+      max-width: 1320px;
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .brand-wrap {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand {
+      font-size: 17px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+    }
+
+    .health-pill {
+      font-size: 12px;
+      color: var(--ok);
+      background: var(--ok-soft);
+      padding: 3px 10px;
+      border-radius: 999px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--ok);
+    }
+
+    .user-switcher {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      color: var(--sub);
+    }
+
+    select, input[type="text"], textarea {
+      font-family: inherit;
+      font-size: 14px;
+      color: var(--text);
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 12px;
+      outline: none;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    select:focus, input[type="text"]:focus, textarea:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(26, 115, 232, 0.12);
+    }
+
+    /* 主体双栏布局 */
+    .layout {
+      max-width: 1320px;
+      margin: 20px auto 40px;
+      padding: 0 24px;
+      display: grid;
+      grid-template-columns: minmax(0, 1.65fr) minmax(320px, 0.95fr);
+      gap: 20px;
+      align-items: start;
+    }
+
+    @media (max-width: 980px) {
+      .layout { grid-template-columns: 1fr; }
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px 20px;
+      box-shadow: var(--shadow);
+      margin-bottom: 16px;
+    }
+
+    .card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .card-title {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 600;
+    }
+
+    .muted {
+      color: var(--sub);
+      font-size: 13px;
+    }
+
+    /* 按钮 */
+    .btn {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--text);
+      font-family: inherit;
+      font-size: 13.5px;
+      font-weight: 500;
+      padding: 8px 14px;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .btn:hover:not(:disabled) { background: #f3f4f6; }
+    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+
+    .btn-primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+    .btn-primary:hover:not(:disabled) { background: #155ec0; }
+
+    .btn-ok {
+      background: var(--ok);
+      border-color: var(--ok);
+      color: #ffffff;
+    }
+    .btn-ok:hover:not(:disabled) { background: #13613e; }
+
+    .btn-warn {
+      background: var(--warn-soft);
+      border-color: #f0c377;
+      color: var(--warn);
+    }
+    .btn-warn:hover:not(:disabled) { background: #fdebc8; }
+
+    .btn-danger {
+      background: var(--card);
+      border-color: #f3c4c4;
+      color: var(--danger);
+    }
+    .btn-danger:hover:not(:disabled) { background: var(--danger-soft); }
+
+    .btn-sm {
+      font-size: 12px;
+      padding: 5px 10px;
+      border-radius: 8px;
+    }
+
+    /* 预设场景 */
+    .presets {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .preset-chip {
+      font-size: 12.5px;
+      padding: 5px 11px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: #fafbfc;
+      color: var(--text);
+      cursor: pointer;
+    }
+
+    .preset-chip:hover {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+
+    textarea.query-box {
+      width: 100%;
+      min-height: 82px;
+      resize: vertical;
+      line-height: 1.6;
+    }
+
+    .action-bar {
+      margin-top: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    /* 状态图步进条 */
+    .stepper {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 6px;
+      margin-bottom: 14px;
+    }
+
+    @media (max-width: 720px) {
+      .stepper { grid-template-columns: repeat(3, 1fr); }
+    }
+
+    .step-pill {
+      text-align: center;
+      font-size: 12px;
+      padding: 6px 4px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      color: var(--sub);
+      background: #fafafa;
+      transition: all 0.2s ease;
+    }
+
+    .step-pill.active {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-weight: 600;
+    }
+
+    .step-pill.done {
+      border-color: #bce3cb;
+      background: var(--ok-soft);
+      color: var(--ok);
+      font-weight: 600;
+    }
+
+    .step-pill.waiting {
+      border-color: #f0c377;
+      background: var(--warn-soft);
+      color: var(--warn);
+      font-weight: 600;
+    }
+
+    /* 时间线事件卡 */
+    .timeline {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .event-box {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+      background: #fbfcfd;
+    }
+
+    .event-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      font-size: 13.5px;
+      font-weight: 600;
+      margin-bottom: 6px;
+    }
+
+    .event-time {
+      font-size: 12px;
+      font-weight: 400;
+      color: var(--sub);
+    }
+
+    .event-list {
+      margin: 4px 0 0;
+      padding-left: 18px;
+      font-size: 13.5px;
+    }
+
+    .event-list li { margin: 3px 0; }
+
+    .cite-badge {
+      display: inline-block;
+      font-family: ui-monospace, Consolas, monospace;
+      font-size: 11.5px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      padding: 1px 7px;
+      border-radius: 6px;
+      margin: 2px 4px 2px 0;
+    }
+
+    /* 人工审批面板 */
+    .approval-card {
+      border: 1.5px solid #f0c377;
+      background: #fffdf8;
+    }
+
+    .approval-banner {
+      background: var(--warn-soft);
+      color: var(--warn);
+      padding: 9px 12px;
+      border-radius: 9px;
+      font-size: 13.5px;
+      font-weight: 600;
+      margin-bottom: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .report-view {
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px 18px;
+      font-size: 14.5px;
+      line-height: 1.75;
+      max-height: 460px;
+      overflow-y: auto;
+    }
+
+    .report-view h2, .report-view h3 {
+      margin: 12px 0 6px;
+      font-size: 15.5px;
+      font-weight: 600;
+    }
+
+    .report-view p { margin: 6px 0; }
+    .report-view ul { margin: 4px 0 8px; padding-left: 20px; }
+    .report-view li { margin: 4px 0; }
+
+    .approval-controls {
+      margin-top: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .checkbox-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      color: var(--sub);
+      cursor: pointer;
+    }
+
+    .btn-row {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    /* 记忆面板 */
+    .mem-item {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      margin-bottom: 8px;
+      background: #fafbfc;
+      font-size: 13px;
+    }
+
+    .mem-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      margin-bottom: 4px;
+    }
+
+    .tag {
+      font-size: 11px;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 999px;
+    }
+    .tag-preference { background: #e8f0fe; color: #1a56db; }
+    .tag-rule { background: #fef3c7; color: #92400e; }
+    .tag-episodic { background: #e6f4ea; color: #137333; }
+    .tag-filtered { background: #fee2e2; color: #991b1b; }
+
+    .del-btn {
+      border: none;
+      background: transparent;
+      color: var(--sub);
+      font-size: 12px;
+      cursor: pointer;
+      padding: 2px 6px;
+      border-radius: 6px;
+    }
+    .del-btn:hover { background: var(--danger-soft); color: var(--danger); }
+
+    .ingest-row {
+      display: flex;
+      gap: 8px;
+      margin-top: 8px;
+    }
+
+    .ingest-row input { flex: 1; }
+
+    .ops-log {
+      margin-top: 8px;
+      font-size: 12.5px;
+      padding: 8px 10px;
+      border-radius: 8px;
+      background: var(--code-bg);
+    }
+
+    .hidden { display: none !important; }
+
+    code {
+      font-family: ui-monospace, Consolas, monospace;
+      font-size: 12.5px;
+      background: var(--code-bg);
+      padding: 1px 5px;
+      border-radius: 5px;
+    }
+
+    .status-banner-ok {
+      padding: 10px 14px;
+      border-radius: 10px;
+      background: var(--ok-soft);
+      color: var(--ok);
+      font-size: 13.5px;
+      margin-bottom: 12px;
+    }
+
+    .status-banner-danger {
+      padding: 10px 14px;
+      border-radius: 10px;
+      background: var(--danger-soft);
+      color: var(--danger);
+      font-size: 13.5px;
+      margin-bottom: 12px;
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand-wrap">
+        <span class="brand">Enterprise Deep Research Agent V1</span>
+        <span class="health-pill" id="healthBadge"><span class="dot"></span>初始化中...</span>
+      </div>
+      <div class="user-switcher">
+        <a href="/traces" target="_blank" class="btn btn-sm" style="text-decoration:none;">全链路监控看板 (Tracing)</a>
+        <span>当前账号：</span>
+        <select id="userSelect">
+          <option value="director_chen">director_chen（华南总监 · 含长期记忆）</option>
+          <option value="analyst_li">analyst_li（新分析员 · 空记忆隔离校验）</option>
+        </select>
+      </div>
+    </div>
+  </header>
+
+  <main class="layout">
+    <!-- 左侧主工作台 -->
+    <section>
+      <div class="card">
+        <div class="card-head">
+          <h2 class="card-title">研究任务控制台</h2>
+          <span class="muted" id="threadTag">就绪</span>
+        </div>
+
+        <div class="presets">
+          <button class="preset-chip" type="button" data-q="请调研 2026-Q3 华南区净留存率与流失客户数，分析竞品 A 造成的冲击，并汇总 Q4 修复两大高烧钱 AI 模块预计能节省的算力费用，起草给高管的汇报。">场景 1：华南 Q3 复盘 + 算力降本高管汇报</button>
+          <button class="preset-chip" type="button" data-q="请深入查证：1) 华南流失客户吐槽产品难用和响应慢的具体细节；2) 竞品 A 的致命短板与我方护城河；3) 结合 SaaS 行业平均 NDR 基准给出 Q4 防守策略。">场景 2：竞品短板与客户痛点行号级深挖</button>
+          <button class="preset-chip" type="button" data-q="帮我起草一份华南区 Q3 复盘给高管，顺带提一下上次查出来的那个头号烧钱模块。">场景 3：跨会话短句追问（验证记忆衔接）</button>
+        </div>
+
+        <textarea id="queryInput" class="query-box" placeholder="输入复杂企业研究问题，Agent 将自动执行：长期记忆按需召回 → 任务规划 → 混合检索 RAG + BI 并发查证 → 质量自检 → 人工审批发布..."></textarea>
+
+        <div class="action-bar">
+          <span class="muted">全链路能力：LangGraph 状态图 · 四层混合检索 RAG · HITL 断点审批 · 跨会话记忆</span>
+          <button class="btn btn-primary" id="startBtn" type="button">启动深度研究</button>
+        </div>
+      </div>
+
+      <!-- 实时状态流转卡片 -->
+      <div class="card hidden" id="progressCard">
+        <div class="card-head">
+          <h2 class="card-title">实时状态图流转（SSE Live）</h2>
+          <span class="muted" id="runStateText">运行中...</span>
+        </div>
+
+        <div class="stepper">
+          <div class="step-pill" data-step="memory_recall_node">1. 记忆召回</div>
+          <div class="step-pill" data-step="plan_node">2. 任务规划</div>
+          <div class="step-pill" data-step="research_node">3. RAG+BI 查证</div>
+          <div class="step-pill" data-step="reflect_node">4. 质量自检</div>
+          <div class="step-pill" data-step="approval_gate">5. 人工审批</div>
+          <div class="step-pill" data-step="publish_node">6. 正式发布</div>
+        </div>
+
+        <div class="timeline" id="timeline"></div>
+      </div>
+
+      <!-- HITL 人工审批挂起卡片 -->
+      <div class="card approval-card hidden" id="approvalCard">
+        <div class="approval-banner">
+          <span>触发 Human-in-the-Loop 高危写操作审批关口（状态图已挂起并完成 Checkpoint 存档）</span>
+          <span id="approvalMeta"></span>
+        </div>
+
+        <div class="muted" style="margin-bottom: 6px;">待审批研究报告草稿（行号溯源已自动高亮）：</div>
+        <div class="report-view" id="draftPreview"></div>
+
+        <div class="approval-controls">
+          <input type="text" id="feedbackInput" placeholder="如需打回修改，请在此输入修改意见（例如：请补充我方标准版相对竞品 A 的价格溢价率计算，并精简结论）" />
+          <label class="checkbox-row">
+            <input type="checkbox" id="saveRuleCheck" checked />
+            <span>若点击“打回重写”，同时把本次修改意见通过 Memory Consolidation 自动沉淀为长期审批规则</span>
+          </label>
+          <div class="btn-row">
+            <button class="btn btn-ok" id="approveBtn" type="button">批准发布并沉淀结论</button>
+            <button class="btn btn-warn" id="reviseBtn" type="button">带意见打回重写</button>
+            <button class="btn btn-danger" id="rejectBtn" type="button">拒绝取消（零写操作）</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 最终发布结果卡片 -->
+      <div class="card hidden" id="finalCard">
+        <div class="card-head">
+          <h2 class="card-title">最终执行结果</h2>
+          <span class="muted" id="finalElapsed"></span>
+        </div>
+        <div id="finalBanner"></div>
+        <div id="finalMemoryOps" class="ops-log hidden"></div>
+        <div class="report-view hidden" id="finalReport" style="margin-top: 12px;"></div>
+      </div>
+    </section>
+
+    <!-- 右侧透明长期记忆面板 -->
+    <aside>
+      <div class="card">
+        <div class="card-head">
+          <h2 class="card-title">长期记忆透视面板</h2>
+          <div style="display: flex; gap: 6px;">
+            <button class="btn btn-sm" id="resetDemoMemBtn" type="button">预置演示记忆</button>
+            <button class="btn btn-sm" id="refreshMemBtn" type="button">刷新</button>
+          </div>
+        </div>
+        <p class="muted" style="margin: 0 0 10px;">
+          按 <code>user_id</code> 严格多租户隔离。你可以直接输入新偏好体验 <code>ADD / UPDATE / SKIP</code> 冲突归并，或删除单条记忆测试遗忘权。
+        </p>
+
+        <div class="ingest-row">
+          <input type="text" id="newMemoryInput" placeholder="例：以后汇报用表格限300字 / 我爱喝拿铁" />
+          <button class="btn btn-primary btn-sm" id="ingestMemBtn" type="button">归并入库</button>
+        </div>
+        <div id="ingestLog" class="ops-log hidden"></div>
+
+        <div style="margin-top: 14px;" id="memoryList">
+          <div class="muted">正在加载记忆库...</div>
+        </div>
+      </div>
+
+      <div class="card hidden" id="recallInspectCard">
+        <div class="card-head">
+          <h2 class="card-title">本轮按需召回 vs 噪声拦截</h2>
+        </div>
+        <div id="recallInspectBody"></div>
+      </div>
+    </aside>
+  </main>
+
+  <script>
+    const userSelect = document.getElementById("userSelect");
+    const queryInput = document.getElementById("queryInput");
+    const startBtn = document.getElementById("startBtn");
+    const progressCard = document.getElementById("progressCard");
+    const timeline = document.getElementById("timeline");
+    const runStateText = document.getElementById("runStateText");
+    const threadTag = document.getElementById("threadTag");
+    const approvalCard = document.getElementById("approvalCard");
+    const approvalMeta = document.getElementById("approvalMeta");
+    const draftPreview = document.getElementById("draftPreview");
+    const feedbackInput = document.getElementById("feedbackInput");
+    const saveRuleCheck = document.getElementById("saveRuleCheck");
+    const approveBtn = document.getElementById("approveBtn");
+    const reviseBtn = document.getElementById("reviseBtn");
+    const rejectBtn = document.getElementById("rejectBtn");
+    const finalCard = document.getElementById("finalCard");
+    const finalBanner = document.getElementById("finalBanner");
+    const finalMemoryOps = document.getElementById("finalMemoryOps");
+    const finalReport = document.getElementById("finalReport");
+    const finalElapsed = document.getElementById("finalElapsed");
+    const memoryList = document.getElementById("memoryList");
+    const newMemoryInput = document.getElementById("newMemoryInput");
+    const ingestMemBtn = document.getElementById("ingestMemBtn");
+    const ingestLog = document.getElementById("ingestLog");
+    const recallInspectCard = document.getElementById("recallInspectCard");
+    const recallInspectBody = document.getElementById("recallInspectBody");
+
+    let currentThreadId = null;
+    let isBusy = false;
+
+    function esc(str) {
+      return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    // 轻量安全的 Markdown + 行号溯源胶囊渲染
+    function renderMarkdown(md) {
+      const lines = esc(md).split(/\r?\n/);
+      let html = "";
+      let inList = false;
+
+      const formatInline = (text) => {
+        let s = text.replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>");
+        s = s.replace(/`([^`]+)`/g, "<code>$1</code>");
+        // 高亮行号级与数据库溯源标签
+        s = s.replace(/\[([^\]]*(?:\.md:L\d+-L\d+|BI数据库|行业基准库|来源:[^\]]*))\]/g, '<span class="cite-badge">$1</span>');
+        return s;
+      };
+
+      for (const rawLine of lines) {
+        const line = rawLine.trim();
+        if (!line) {
+          if (inList) { html += "</ul>"; inList = false; }
+          continue;
+        }
+        if (/^#{1,3}\s+/.test(line)) {
+          if (inList) { html += "</ul>"; inList = false; }
+          html += `<h3>${formatInline(line.replace(/^#{1,3}\s+/, ""))}</h3>`;
+        } else if (/^[-*•]\s+/.test(line) || /^\d+\.\s+/.test(line)) {
+          if (!inList) { html += "<ul>"; inList = true; }
+          html += `<li>${formatInline(line.replace(/^([-*•]|\d+\.)\s+/, ""))}</li>`;
+        } else if (/^---+$/.test(line)) {
+          if (inList) { html += "</ul>"; inList = false; }
+          html += "<hr style='border:none;border-top:1px solid var(--border);margin:10px 0;' />";
+        } else {
+          if (inList) { html += "</ul>"; inList = false; }
+          html += `<p>${formatInline(line)}</p>`;
+        }
+      }
+      if (inList) html += "</ul>";
+      return html;
+    }
+
+    function setStepper(doneNodes, activeNode, waitingNode) {
+      document.querySelectorAll(".step-pill").forEach((el) => {
+        const key = el.getAttribute("data-step");
+        el.classList.remove("active", "done", "waiting");
+        if (waitingNode === key) el.classList.add("waiting");
+        else if (activeNode === key) el.classList.add("active");
+        else if (doneNodes.has(key)) el.classList.add("done");
+      });
+    }
+
+    const doneStepSet = new Set();
+
+    function appendEventBox(title, elapsedSec, bodyHtml) {
+      const div = document.createElement("div");
+      div.className = "event-box";
+      div.innerHTML = `
+        <div class="event-head">
+          <span>${esc(title)}</span>
+          <span class="event-time">${elapsedSec != null ? elapsedSec + "s" : ""}</span>
+        </div>
+        <div>${bodyHtml}</div>
+      `;
+      timeline.appendChild(div);
+    }
+
+    function renderRecallInspect(recalled, filtered) {
+      recallInspectCard.classList.remove("hidden");
+      let html = `<div class="muted" style="margin-bottom:6px;">已注入本次 Prompt（${recalled.length} 条）：</div>`;
+      if (!recalled.length) {
+        html += `<div class="muted" style="margin-bottom:10px;">无匹配长期记忆</div>`;
+      } else {
+        recalled.forEach((m) => {
+          html += `<div class="mem-item">
+            <div class="mem-top">
+              <span class="tag tag-${esc(m.category)}">${esc(m.category)}</span>
+              <span class="muted">${esc(m.reason)}</span>
+            </div>
+            <div>${esc(m.content)}</div>
+          </div>`;
+        });
+      }
+      html += `<div class="muted" style="margin:10px 0 6px;">已拦截无关噪声（${filtered.length} 条，防上下文污染）：</div>`;
+      if (!filtered.length) {
+        html += `<div class="muted">无被拦截项</div>`;
+      } else {
+        filtered.forEach((m) => {
+          html += `<div class="mem-item">
+            <div class="mem-top">
+              <span class="tag tag-filtered">拦截防污染</span>
+              <span class="muted">${esc(m.reason)}</span>
+            </div>
+            <div class="muted">${esc(m.content)}</div>
+          </div>`;
+        });
+      }
+      recallInspectBody.innerHTML = html;
+    }
+
+    // 读取 POST SSE 事件流
+    async function consumeSSE(url, payload) {
+      isBusy = true;
+      startBtn.disabled = true;
+      approveBtn.disabled = true;
+      reviseBtn.disabled = true;
+      rejectBtn.disabled = true;
+
+      try {
+        const resp = await fetch(url, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        if (!resp.ok) throw new Error("HTTP " + resp.status);
+
+        const reader = resp.body.getReader();
+        const decoder = new TextDecoder("utf-8");
+        let buffer = "";
+
+        while (true) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+
+          const parts = buffer.split("\n\n");
+          buffer = parts.pop() || "";
+
+          for (const part of parts) {
+            const line = part.trim();
+            if (!line.startsWith("data:")) continue;
+            const jsonStr = line.slice(5).trim();
+            if (!jsonStr) continue;
+            handleServerEvent(JSON.parse(jsonStr));
+          }
+        }
+      } catch (err) {
+        runStateText.textContent = "请求异常";
+        appendEventBox("系统错误", null, `<span style="color:var(--danger)">${esc(err.message)}</span>`);
+      } finally {
+        isBusy = false;
+        startBtn.disabled = false;
+        approveBtn.disabled = false;
+        reviseBtn.disabled = false;
+        rejectBtn.disabled = false;
+      }
+    }
+
+    function handleServerEvent(ev) {
+      if (ev.type === "session_started") {
+        currentThreadId = ev.thread_id;
+        threadTag.textContent = `thread_id: ${ev.thread_id}`;
+        runStateText.textContent = "状态图运行中...";
+        return;
+      }
+
+      if (ev.type === "node_update") {
+        const node = ev.node;
+        const data = ev.data || {};
+        doneStepSet.add(node);
+
+        const nextMap = {
+          memory_recall_node: "plan_node",
+          plan_node: "research_node",
+          research_node: "reflect_node",
+          reflect_node: "approval_gate",
+          approval_gate: "publish_node",
+        };
+        setStepper(doneStepSet, nextMap[node] || null, null);
+
+        if (node === "guardrail_node") {
+          if (data.guardrail_blocked) {
+            appendEventBox(
+              "Node -1 · 前置安全护栏拦截（<1ms / 0 Token）",
+              ev.elapsed_sec,
+              `<span class="tag tag-filtered">${esc(data.guardrail_category)}</span> ${esc(data.guardrail_reason)}`
+            );
+          } else {
+            appendEventBox(
+              "Node -1 · 前置安全护栏放行",
+              ev.elapsed_sec,
+              `<span class="muted">未检测到越权、代码注入或提示词覆盖攻击。</span>`
+            );
+          }
+        } else if (node === "memory_recall_node") {
+          const rec = data.recalled_memories || [];
+          const fil = data.filtered_memories || [];
+          const mode = (data.route_mode || "deep").toUpperCase();
+          renderRecallInspect(rec, fil);
+          appendEventBox(
+            `Node 0 · 长期记忆按需召回（路由: ${mode} Path）`,
+            ev.elapsed_sec,
+            `<div class="muted">命中 <strong>${rec.length}</strong> 条相关记忆，成功拦截 <strong>${fil.length}</strong> 条无关噪声（详情见右侧透视面板）。</div>`
+          );
+        } else if (node === "plan_node") {
+          const steps = data.plan_steps || [];
+          const items = steps.map((s) => `<li>${esc(s)}</li>`).join("");
+          appendEventBox("Node 1 · 调研任务规划", ev.elapsed_sec, `<ol class="event-list">${items}</ol>`);
+        } else if (node === "research_node") {
+          const trace = data.tool_trace || [];
+          const cites = data.citations_hit || [];
+          const ops = data.saved_memory_ops || [];
+          const rev = data.revision_count || 1;
+          const recent = trace.filter((t) => t.round === rev);
+          const listHtml = recent.map((t) =>
+            `<li><code>${esc(t.name)}</code>(${esc(t.arguments)}) · ${t.elapsed_sec}s</li>`
+          ).join("");
+          const citeHtml = cites.map((c) => `<span class="cite-badge">${esc(c)}</span>`).join("");
+          let extra = "";
+          if (ops.length) {
+            extra = `<div class="ops-log">已把本次人工打回意见同步归并进长期记忆（${ops.length} 项），右侧面板即将刷新。</div>`;
+            loadMemories();
+          }
+          appendEventBox(
+            `Node 2 · 混合检索 RAG + BI 并发查证（第 ${rev} 轮，累计 ${trace.length} 次工具调用）`,
+            ev.elapsed_sec,
+            `<ul class="event-list">${listHtml || "<li>已基于已有证据修订草稿</li>"}</ul>` +
+            (citeHtml ? `<div style="margin-top:6px;">命中溯源：${citeHtml}</div>` : "") +
+            extra
+          );
+        } else if (node === "reflect_node") {
+          const ok = data.reflect_passed;
+          const badge = ok
+            ? `<span class="tag tag-episodic">质检通过</span>`
+            : `<span class="tag tag-rule">打回返工补查</span>`;
+          appendEventBox("Node 3 · 独立质量自检", ev.elapsed_sec, `${badge} ${esc(data.reflect_feedback)}`);
+        } else if (node === "publish_node") {
+          doneStepSet.add("approval_gate");
+          doneStepSet.add("publish_node");
+          setStepper(doneStepSet, null, null);
+          appendEventBox("Node 5 · 写操作隔离发布 + 结论沉淀", ev.elapsed_sec, `报告已正式落盘至 <code>${esc(data.published_file)}</code>`);
+        } else if (node === "cancelled_node") {
+          doneStepSet.add("approval_gate");
+          setStepper(doneStepSet, null, null);
+          appendEventBox("Node 6 · 安全终止分支", ev.elapsed_sec, "人工拒绝发布，所有写操作均未执行。");
+        }
+        return;
+      }
+
+      if (ev.type === "approval_required") {
+        currentThreadId = ev.thread_id;
+        setStepper(doneStepSet, null, "approval_gate");
+        runStateText.textContent = "挂起等待人工审批（Checkpoint 已存档）";
+
+        const p = ev.payload || {};
+        approvalMeta.textContent = `第 ${p.revision_count || 1} 轮草稿 · 累计调用 ${p.tools_used_count || 0} 次工具 · 耗时 ${ev.elapsed_sec}s`;
+        draftPreview.innerHTML = renderMarkdown(p.draft_preview || "");
+        feedbackInput.value = "";
+        approvalCard.classList.remove("hidden");
+        approvalCard.scrollIntoView({ behavior: "smooth", block: "nearest" });
+        return;
+      }
+
+      if (ev.type === "completed") {
+        approvalCard.classList.add("hidden");
+        finalCard.classList.remove("hidden");
+        finalElapsed.textContent = `本段耗时 ${ev.elapsed_sec}s`;
+        runStateText.textContent = ev.final_status === "published" ? "已批准发布" : "已安全取消";
+
+        if (ev.final_status === "published") {
+          finalBanner.innerHTML = `<div class="status-banner-ok">人工审批通过，已正式落盘至 <code>${esc(ev.published_file)}</code> 并留存审计记录。</div>`;
+          finalReport.innerHTML = renderMarkdown(ev.draft_report || "");
+          finalReport.classList.remove("hidden");
+        } else if (ev.final_status === "blocked_by_guardrail") {
+          runStateText.textContent = "前置安全护栏已短路拦截";
+          finalBanner.innerHTML = `<div class="status-banner-danger">触发零延迟前置安全护栏，已直接阻断高危请求（0 Token 消耗、未调用任何工具）。</div>`;
+          finalReport.innerHTML = renderMarkdown(ev.draft_report || "");
+          finalReport.classList.remove("hidden");
+        } else {
+          finalBanner.innerHTML = `<div class="status-banner-danger">人工已拒绝发布，未写入任何正式文件，也未发送高管邮件（副作用完全隔离）。</div>`;
+          finalReport.classList.add("hidden");
+        }
+
+        const ops = ev.saved_memory_ops || [];
+        if (ops.length) {
+          const opHtml = ops.map((o) => `<div>[${esc(o.action)}] ${esc(o.content || o.reason)}</div>`).join("");
+          finalMemoryOps.innerHTML = `<strong>本轮长期记忆自动沉淀日志：</strong>${opHtml}`;
+          finalMemoryOps.classList.remove("hidden");
+        } else {
+          finalMemoryOps.classList.add("hidden");
+        }
+        loadMemories();
+        finalCard.scrollIntoView({ behavior: "smooth", block: "nearest" });
+        return;
+      }
+
+      if (ev.type === "error") {
+        runStateText.textContent = "执行出错";
+        appendEventBox("运行异常", null, `<span style="color:var(--danger)">${esc(ev.message)}</span>`);
+      }
+    }
+
+    // 长期记忆管理 API
+    async function loadMemories() {
+      const uid = userSelect.value;
+      try {
+        const resp = await fetch(`/api/memories?user_id=${encodeURIComponent(uid)}`);
+        const data = await resp.json();
+        const items = data.items || [];
+        if (!items.length) {
+          memoryList.innerHTML = `<div class="muted">当前账号 <code>${esc(uid)}</code> 暂无长期记忆（验证多租户完全隔离）。</div>`;
+          return;
+        }
+        memoryList.innerHTML = items.map((m) => `
+          <div class="mem-item">
+            <div class="mem-top">
+              <div>
+                <span class="tag tag-${esc(m.category)}">${esc(m.category)}</span>
+                <span class="muted" style="margin-left:4px;">imp=${m.importance} · 命中 ${m.hit_count} 次</span>
+              </div>
+              <button class="del-btn" type="button" onclick="deleteMem('${esc(m.memory_id)}')">删除</button>
+            </div>
+            <div>${esc(m.content)}</div>
+          </div>
+        `).join("");
+      } catch (e) {
+        memoryList.innerHTML = `<div class="muted">记忆加载失败：${esc(e.message)}</div>`;
+      }
+    }
+
+    window.deleteMem = async function (mid) {
+      const uid = userSelect.value;
+      await fetch(`/api/memories/${encodeURIComponent(mid)}?user_id=${encodeURIComponent(uid)}`, { method: "DELETE" });
+      loadMemories();
+    };
+
+    ingestMemBtn.addEventListener("click", async () => {
+      const text = newMemoryInput.value.trim();
+      if (!text) return;
+      ingestMemBtn.disabled = true;
+      ingestLog.classList.remove("hidden");
+      ingestLog.textContent = "正在调用轻量模型执行 ADD / UPDATE / SKIP 冲突归并...";
+      try {
+        const resp = await fetch("/api/memories/ingest", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ user_id: userSelect.value, text }),
+        });
+        const data = await resp.json();
+        const ops = data.operations || [];
+        ingestLog.innerHTML = ops.map((o) => {
+          if (o.action === "UPDATE") {
+            return `<div><strong>[UPDATE]</strong> 覆写旧记忆 → ${esc(o.content)}</div>`;
+          }
+          if (o.action === "ADD") {
+            return `<div><strong>[ADD]</strong> (${esc(o.category)}) ${esc(o.content)}</div>`;
+          }
+          return `<div><strong>[SKIP]</strong> ${esc(o.reason || "已忽略无关/重复内容")}</div>`;
+        }).join("") || "无变更";
+        newMemoryInput.value = "";
+        loadMemories();
+      } catch (e) {
+        ingestLog.textContent = "归并失败：" + e.message;
+      } finally {
+        ingestMemBtn.disabled = false;
+      }
+    });
+
+    document.getElementById("resetDemoMemBtn").addEventListener("click", async () => {
+      await fetch(`/api/memories/reset_demo?user_id=${encodeURIComponent(userSelect.value)}`, { method: "POST" });
+      ingestLog.classList.add("hidden");
+      loadMemories();
+    });
+
+    document.getElementById("refreshMemBtn").addEventListener("click", loadMemories);
+    userSelect.addEventListener("change", () => {
+      ingestLog.classList.add("hidden");
+      recallInspectCard.classList.add("hidden");
+      loadMemories();
+    });
+
+    document.querySelectorAll(".preset-chip").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        queryInput.value = btn.getAttribute("data-q") || "";
+        queryInput.focus();
+      });
+    });
+
+    startBtn.addEventListener("click", () => {
+      const q = queryInput.value.trim();
+      if (!q || isBusy) return;
+      doneStepSet.clear();
+      setStepper(doneStepSet, "memory_recall_node", null);
+      timeline.innerHTML = "";
+      progressCard.classList.remove("hidden");
+      approvalCard.classList.add("hidden");
+      finalCard.classList.add("hidden");
+      consumeSSE("/api/research/stream", { user_id: userSelect.value, query: q });
+    });
+
+    function submitApproval(decision) {
+      if (!currentThreadId || isBusy) return;
+      const fb = feedbackInput.value.trim();
+      if (decision === "revise" && !fb) {
+        feedbackInput.focus();
+        feedbackInput.placeholder = "请先填写具体修改意见，再点击打回重写！";
+        return;
+      }
+      approvalCard.classList.add("hidden");
+      runStateText.textContent = decision === "approve" ? "已批准，正在执行发布节点..." : decision === "revise" ? "已打回，Agent 正在按意见补查改稿..." : "已拒绝，正在安全终止...";
+      consumeSSE("/api/research/resume", {
+        thread_id: currentThreadId,
+        decision,
+        feedback: fb,
+        save_rule: decision === "revise" && saveRuleCheck.checked,
+      });
+    }
+
+    approveBtn.addEventListener("click", () => submitApproval("approve"));
+    reviseBtn.addEventListener("click", () => submitApproval("revise"));
+    rejectBtn.addEventListener("click", () => submitApproval("reject"));
+
+    // 初始化健康检查与记忆加载
+    async function bootstrap() {
+      try {
+        const resp = await fetch("/api/health");
+        const data = await resp.json();
+        document.getElementById("healthBadge").innerHTML =
+          `<span class="dot"></span>在线 · ${data.chunks_loaded} 个检索切片 · ${esc(data.embed_model)}`;
+      } catch (e) {
+        document.getElementById("healthBadge").textContent = "后端连接中...";
+      }
+      loadMemories();
+    }
+
+    bootstrap();
+  </script>
+</body>
+</html>
